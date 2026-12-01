@@ -65,9 +65,9 @@ public class CopperBucketItem extends BucketItem {
 		}
 		ItemStack filled;
 		if (vanillaFilled.is(Items.WATER_BUCKET)) {
-			filled = held.transmuteCopy(ModItems.COPPER_WATER_BUCKET);
+			filled = held.transmuteCopy(ModItems.COPPER_WATER_BUCKET, 1);
 		} else if (vanillaFilled.is(Items.LAVA_BUCKET)) {
-			filled = held.transmuteCopy(ModItems.COPPER_LAVA_BUCKET);
+			filled = held.transmuteCopy(ModItems.COPPER_LAVA_BUCKET, 1);
 		} else {
 			return InteractionResult.FAIL;
 		}
@@ -101,10 +101,12 @@ public class CopperBucketItem extends BucketItem {
 			// Creative keeps the full bucket, exactly like vanilla.
 			result = held;
 		} else if (outcome.breaks()) {
+			// Same as ItemStack.hurtAndBreak on break: ServerPlayer#onEquippedItemBroken awards item_broken once,
+			// and the entity event plays the sound and particles.
 			player.onEquippedItemBroken(held, hand.asEquipmentSlot());
 			result = ItemStack.EMPTY;
 		} else {
-			result = held.transmuteCopy(ModItems.COPPER_BUCKET);
+			result = held.transmuteCopy(ModItems.COPPER_BUCKET, 1);
 			result.set(DataComponents.DAMAGE, outcome.newDamage());
 		}
 		return InteractionResult.SUCCESS.heldItemTransformedTo(result);

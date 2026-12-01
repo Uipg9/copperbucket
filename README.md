@@ -29,6 +29,10 @@ Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
 Cauldrons and dispensers do not know about copper buckets (vanilla hard-codes the iron bucket there),
 and powder snow, fish, axolotl and tadpole buckets are not made of copper. See `ROADMAP.md`.
 
+## Shopkeeper
+
+If Shopkeeper is installed, the empty Copper Bucket (60) appears in the Underground tier. Turn off with `config/copperbucket.json` → `"addToShop": false`.
+
 ## Development
 
 Build and test: `.\gradlew.bat build`. Full check (build, unit tests, in-game client gametest):

@@ -4,7 +4,10 @@
 - 1.0.1: recipe unlock advancement so the recipe shows in the recipe book (unit test guards every recipe).
 - Empty / water / lava / milk copper buckets, 64 uses, recipe = vanilla bucket with copper ingots.
 - Rule: filling is free; 1 damage when the contents are used up (placed or drunk). Creative takes none.
-- Cow milking via `UseEntityCallback`. Anvil repair with copper ingots, Unbreaking/Mending work.
+- Cow and mooshroom milking via `UseEntityCallback`. Anvil repair with copper ingots. Not enchantable (no
+  `enchantable` component or tags; damage is written directly), so Unbreaking/Mending do not apply.
+- Breaking awards the `item_broken` stat; the break sound and particles come from the equipment-break entity event.
+- Converting between variants always yields one bucket (`transmuteCopy(item, 1)`), so a forced stack cannot duplicate.
 
 ## v2 candidates (deferred because vanilla hard-codes `Items.BUCKET`)
 1. **Cauldron**: `CauldronInteractions.Dispatcher.put` is package-private in 26.3, so this needs an
@@ -18,7 +21,6 @@
 ## Review follow-ups (from the v1 code review, all non-blocking)
 - Parity: vanilla lava bucket is furnace fuel and milk/lava have `craftRemainder(BUCKET)`. Copper versions have
   neither. A mod recipe using the `c:buckets/milk` tag would consume the copper bucket without a remainder.
-- A recipe advancement so the recipe unlocks in the recipe book on its own.
 - Grindstone / crafting-grid merging of two damaged buckets works like any damageable item (document only).
 - Filling a bucket stack above 1 (only via /give) would destroy the whole stack on break. Not a gameplay issue.
 

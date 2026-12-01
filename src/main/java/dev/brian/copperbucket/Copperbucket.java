@@ -28,6 +28,7 @@ public class Copperbucket implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModConfig.initialize();
 		ModItems.initialize();
 		UseEntityCallback.EVENT.register(Copperbucket::milkCow);
 	}
@@ -42,7 +43,7 @@ public class Copperbucket implements ModInitializer {
 		}
 		player.playSound(SoundEvents.COW_MILK, 1.0F, 1.0F);
 		// Both sides, like vanilla Cow#mobInteract, so the client does not briefly disagree with the server.
-		ItemStack filled = held.transmuteCopy(ModItems.COPPER_MILK_BUCKET);
+		ItemStack filled = held.transmuteCopy(ModItems.COPPER_MILK_BUCKET, 1);
 		player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, filled));
 		return InteractionResult.SUCCESS;
 	}

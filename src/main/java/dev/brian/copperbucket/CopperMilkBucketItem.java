@@ -16,7 +16,7 @@ public class CopperMilkBucketItem extends Item {
 	@Override
 	public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
 		int damageBefore = stack.getDamageValue();
-		ItemStack empty = stack.transmuteCopy(ModItems.COPPER_BUCKET);
+		ItemStack empty = stack.transmuteCopy(ModItems.COPPER_BUCKET, 1);
 		// The consumable component applies the milk effect and stats, then shrinks the stack by one.
 		ItemStack remaining = super.finishUsingItem(stack, level, entity);
 		if (!(entity instanceof Player player) || player.hasInfiniteMaterials()) {
@@ -24,6 +24,8 @@ public class CopperMilkBucketItem extends Item {
 		}
 		DurabilityPolicy.UseOutcome outcome = DurabilityPolicy.afterUse(damageBefore, false);
 		if (outcome.breaks()) {
+			// Same as ItemStack.hurtAndBreak on break: ServerPlayer#onEquippedItemBroken awards item_broken once,
+			// and the entity event plays the sound and particles.
 			player.onEquippedItemBroken(empty, player.getUsedItemHand().asEquipmentSlot());
 			return ItemStack.EMPTY;
 		}

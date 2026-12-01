@@ -1,6 +1,7 @@
 package dev.brian.copperbucket.client;
 
 import dev.brian.copperbucket.Copperbucket;
+import dev.brian.copperbucket.ModItems;
 import com.terraformersmc.modmenu.ModMenu;
 import com.terraformersmc.modmenu.gui.ModsScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -13,10 +14,19 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * In-game test: boots the client, joins a world, drives the copper buckets with real right-clicks
@@ -85,12 +95,15 @@ public class CopperbucketClientGameTest implements FabricClientGameTest {
 			expect(isWater(world), "water source should exist after emptying");
 				pass("empty onto ground");
 
-			// (d) last durability point: the bucket breaks on the empty
+			// (d) last durability point: the bucket breaks on the empty and counts as a broken item
 			give(world, "copperbucket:copper_water_bucket[minecraft:damage=63]");
 			world.getServer().runCommand("setblock 3 101 5 air");
+			int brokenBefore = brokenStat(world, ModItems.COPPER_WATER_BUCKET);
 			context.waitTicks(2);
 			rightClick(context);
 			expectHeld(world, "minecraft:air", 0, "after the 64th use broke the bucket");
+			int brokenAfter = brokenStat(world, ModItems.COPPER_WATER_BUCKET);
+			expect(brokenAfter == brokenBefore + 1, "item_broken stat should rise by 1, was " + brokenBefore + " -> " + brokenAfter);
 				pass("break on last use");
 
 			// lava round trip
@@ -130,6 +143,83 @@ public class CopperbucketClientGameTest implements FabricClientGameTest {
 				expectHeld(world, "copperbucket:copper_milk_bucket", 3, "after milking an adult cow");
 				pass("adult cow milked free");
 				world.getServer().runCommand("kill @e[type=minecraft:cow]");
+
+				// mooshroom milking goes through the same AbstractCow path
+				world.getServer().runCommand("summon minecraft:mooshroom 3.5 101 6.5 {NoAI:1b}");
+				give(world, "copperbucket:copper_bucket[minecraft:damage=4]");
+				context.waitTicks(3);
+				rightClick(context);
+				expectHeld(world, "copperbucket:copper_milk_bucket", 4, "after milking a mooshroom");
+				pass("mooshroom milked free");
+				world.getServer().runCommand("kill @e[type=minecraft:mooshroom]");
+
+				// a forced stack of 3 empty buckets fills exactly one (no duplication)
+				world.getServer().runCommand("setblock 3 101 5 water");
+				world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().getFirst()
+					.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.COPPER_BUCKET, 3)));
+				context.getInput().lookAt(WATER_POS);
+				context.waitTicks(3);
+				rightClick(context);
+				String counts = world.getServer().computeOnServer(server -> {
+					ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+					return player.getInventory().countItem(ModItems.COPPER_BUCKET) + "/"
+						+ player.getInventory().countItem(ModItems.COPPER_WATER_BUCKET);
+				});
+				expect(counts.equals("2/1"), "forced stack of 3: expected 2 empty / 1 water, had " + counts);
+				pass("forced stack does not duplicate");
+				world.getServer().runCommand("clear @p");
+				world.getServer().runCommand("fill 0 101 0 8 104 8 air");
+				context.waitTicks(5);
+
+				// water into a bottom slab waterlogs it and costs 1 durability
+				world.getServer().runCommand("setblock 3 101 5 minecraft:oak_slab");
+				give(world, "copperbucket:copper_water_bucket[minecraft:damage=7]");
+				// eye (3.5, 102.62, 4.5) -> (3.5, 101.25, 5.5): hits the slab's top face, not the stone behind it
+				context.getInput().lookAt(0f, 54f);
+				context.waitTicks(3);
+				rightClick(context);
+				boolean waterlogged = world.getServer().computeOnServer(server -> {
+					BlockState slab = server.overworld().getBlockState(WATER_POS);
+					return slab.is(Blocks.OAK_SLAB) && slab.getValue(BlockStateProperties.WATERLOGGED);
+				});
+				expect(waterlogged, "oak slab should be waterlogged");
+				expectHeld(world, "copperbucket:copper_bucket", 8, "after waterlogging a slab");
+				pass("slab waterlogged");
+				world.getServer().runCommand("setblock 3 101 5 air");
+
+				// anvil: copper ingots repair a damaged copper bucket
+				int repaired = world.getServer().computeOnServer(server -> {
+					ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+					AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
+					ItemStack worn = new ItemStack(ModItems.COPPER_BUCKET);
+					worn.setDamageValue(40);
+					anvil.getSlot(0).set(worn);
+					anvil.getSlot(1).set(new ItemStack(Items.COPPER_INGOT));
+					anvil.createResult();
+					ItemStack out = anvil.getSlot(anvil.getResultSlot()).getItem();
+					return out.is(ModItems.COPPER_BUCKET) ? out.getDamageValue() : -1;
+				});
+				expect(repaired >= 0 && repaired < 40, "anvil repair should lower damage below 40, result " + repaired);
+				pass("anvil repair with copper ingot");
+
+				// Nether: water evaporates but the use still costs 1 durability
+				world.getServer().runCommand("execute in minecraft:the_nether run tp @p 3.5 101 4.5 0 0");
+				context.waitTicks(40); // let the Nether chunks load before editing them
+				world.getServer().runCommand("execute in minecraft:the_nether run fill 0 100 0 8 100 8 stone");
+				world.getServer().runCommand("execute in minecraft:the_nether run fill 0 101 0 8 106 8 air");
+				world.getServer().runCommand("execute in minecraft:the_nether run tp @p 3.5 101 4.5 0 0");
+				context.waitTicks(10);
+				give(world, "copperbucket:copper_water_bucket[minecraft:damage=20]");
+				context.getInput().lookAt(new BlockPos(3, 100, 5));
+				context.waitTicks(3);
+				rightClick(context);
+				expectHeld(world, "copperbucket:copper_bucket", 21, "after pouring water in the Nether");
+				boolean evaporated = world.getServer().computeOnServer(server ->
+					!server.getLevel(Level.NETHER).getFluidState(WATER_POS).is(FluidTags.WATER));
+				expect(evaporated, "water poured in the Nether should evaporate");
+				pass("nether evaporation costs durability");
+				world.getServer().runCommand("execute in minecraft:overworld run tp @p 3.5 101 4.5 0 0");
+				context.waitTicks(40);
 
 				// creative: placing water does not consume or damage the bucket
 				world.getServer().runCommand("gamemode creative @p");
@@ -207,6 +297,11 @@ public class CopperbucketClientGameTest implements FabricClientGameTest {
 
 	private static void give(TestSingleplayerContext world, String stack) {
 		world.getServer().runCommand("item replace entity @p weapon.mainhand with " + stack);
+	}
+
+	private static int brokenStat(TestSingleplayerContext world, Item item) {
+		return world.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().getFirst()
+			.getStats().getValue(Stats.ITEM_BROKEN.get(item)));
 	}
 
 	private static boolean isWater(TestSingleplayerContext world) {
