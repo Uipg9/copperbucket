@@ -5,7 +5,7 @@
 A bucket made of copper. It works like the vanilla bucket, but it wears out and eventually breaks, so it
 is not a perfect replacement.
 
-Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only. Singleplayer and server.
+Fabric mod for Minecraft 26.4 (Java 25, Mojang names). Requires Fabric API only. Singleplayer and server.
 
 ## What you get
 
